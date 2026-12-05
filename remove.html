@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Remove Book</title>
+    <link rel="stylesheet" href="admin2.css">
+</head>
+<body>
+
+<div class="form-page">
+
+    <header class="form-header">
+        <h1>Remove Book</h1>
+        <p>Remove a book from the library collection.</p>
+    </header>
+
+    <div class="form-card">
+
+        <div class="card-heading">
+           
+            <div>
+                <h2>Find Book</h2>
+                <p>Enter the ISBN of the book</p>
+            </div>
+        </div>
+
+        <div class="field">
+            <label>Book Title</label>
+            <input type="text" id="removeTitle"
+                   placeholder="Enter book title">
+        </div>
+
+        <div class="forma">
+            <button type="button" class="btn btn-primary"
+                    onclick="findBook()">
+                Search Book →
+            </button>
+        </div>
+
+        <div id="bookDetails" style="display:none; margin-top:30px;">
+
+            <div style="
+                background:#f5f3ed;
+                padding:20px;
+                border-radius:10px;">
+
+                <img id="removeCover" alt="Book cover" style="display:none; width:110px;
+                 height:150px; object-fit:cover; border-radius:8px; margin-bottom:18px;">   
+                <h3 id="bookTitle">Database Systems</h3>
+
+                <p style="color:#718087; margin-top:8px;">
+                    Selected book
+                </p>
+
+            </div>
+
+            <p style="
+                background:#fff4f1;
+                color:#a94343;
+                padding:10px;
+                border-radius:8px;
+                margin:20px;
+                font-size:13px;">
+
+                ⚠ Are you sure you want to remove this book?
+
+            </p>
+
+            <div class="forma">
+
+                <button class="btn btn-secondary"
+                        onclick="cancelRemove()">
+                    Cancel
+                </button>
+
+                <button class="btn btn-primary"
+                        onclick="removeBook()">
+                    Confirm Removal
+                </button>
+
+       </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script src="admin.js"></script>
+<script>
+let selectedRemoveIndex = -1;
+
+function findBook() {
+    const query = document.getElementById("removeTitle").value.trim().toLowerCase();
+
+    if (!query) {
+        alert("Please enter a Book Title!");
+        return;
+    }
+
+    const books = getBooks();
+    selectedRemoveIndex = books.findIndex(b => b.title.toLowerCase().includes(query));
+
+    if (selectedRemoveIndex === -1) {
+        document.getElementById("bookDetails").style.display = "none";
+        alert("Book not found!");
+        return;
+    }
+
+    const book = books[selectedRemoveIndex];
+    document.getElementById("bookTitle").textContent = book.title + " — " + book.author;
+    document.getElementById("bookDetails").style.display = "block";
+    const cover = document.getElementById("removeCover");
+if (book.image) {
+    cover.src = book.image;
+    cover.style.display = "block";
+} else {
+    cover.style.display = "none";
+}
+}
+
+function cancelRemove() {
+    document.getElementById("bookDetails").style.display = "none";
+    selectedRemoveIndex = -1;
+}
+
+function removeBook() {
+    if (selectedRemoveIndex === -1) return;
+
+    const books = getBooks();
+    books.splice(selectedRemoveIndex, 1);
+    saveBooks(books);
+
+    alert("Book removed successfully!");
+
+    document.getElementById("bookDetails").style.display = "none";
+    document.getElementById("removeTitle").value = "";
+    selectedRemoveIndex = -1;
+}
+</script>
+
+</body>
+</html>

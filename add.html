@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Add Book</title>
+    <link rel="stylesheet" href="admin2.css">
+    <script src="admin.js" defer></script>
+    <script>//Add book code</script>
+</head>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+<body>
+
+<div class="form-page">
+    <header class="form-header">
+        <h1 class="h1">Add New Book</h1>
+        <p>Expand your library collection with a new title.</p>
+    </header>
+
+<div class="form-card">
+
+   <form id="addBookForm" onsubmit="addBook(event)">
+         <div class="card-heading">
+            <div>
+                <h2>Find a Book</h2>
+                <p>Enter required information to add a new book.</p>
+            </div>
+        </div>
+        <div class="formf">
+
+        <div class="field">
+                <label>Book Title</label>
+                <input type="text" id="bookTitle" placeholder="Enter book title" required>
+        </div>
+
+        <div class="field">
+                <label>Author</label>
+                <input type="text" id="bookAuthor" placeholder="Enter author's name" required>
+        </div>
+<div class="field full-width">
+                    <label>Book Cover</label>
+                    <input type="file" id="bookImage"
+                           accept="image/*" required>
+
+                    <img id="preview"
+                         style="display:none; width:120px;
+                         height:150px; object-fit:cover;
+                         border-radius:8px; margin-top:12px;">
+                </div>
+
+            </div>
+
+        <div class="field">
+    <label>Category</label>
+
+    <select id="bookCategory" required>
+        <option value="">Select Category</option>
+        <option value="spy">Spy</option>
+        <option value="mystery">Mystery</option>
+        <option value="harry">Harry Potter</option>
+        <option value="romance">Romance</option>
+    </select>
+</div>
+
+    </div>
+
+        <div class="forma">
+            <button type="reset" class="btn btn-secondary">
+                    Clear
+            </button>
+
+            <button type="submit" class="btn btn-primary">
+                    Add Book →
+            </button>
+        </div>
+    </form>
+</div>
+ 
+</body>
+</html>

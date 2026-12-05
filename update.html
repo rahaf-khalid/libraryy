@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Update Book</title>
+    <link rel="stylesheet" href="admin2.css">
+</head>
+<body>
+
+<div class="form-page">
+
+    <header class="form-header">
+        <h1>Update Book</h1>
+        <p>Modify existing book information.</p>
+    </header>
+
+    <div class="form-card">
+
+        <div class="card-heading">
+            <div>
+                <h2>Find a Book</h2>
+                <p>Enter the title to locate a book</p>
+            </div>
+        </div>
+
+        <div class="field">
+            <label>Book Title</label>
+            <input type="text" id="searchTitle"
+                   placeholder="Enter book title">
+        </div>
+
+
+        <div class="forma">
+            <button type="button" class="btn btn-primary"
+                    onclick="searchBook()">
+                Search Book →
+            </button>
+        </div>
+
+        <form id="updateForm" style="display:none; margin-top:30px;">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Edit Book Details</h2>
+                    <p>Update the selected book information</p>
+                </div>
+            </div>
+            
+
+            <div class="field-grid">
+                 <img id="updateCover" alt="Book cover" style="display:none; width:110px;
+                 height:150px; object-fit:cover; border-radius:8px; margin-bottom:18px;">
+
+                <div class="field">
+                    <label>Book Title</label>
+                    <input id="title" required>
+                </div>
+
+                <div class="field">
+                    <label>Author</label>
+                    <input id="author" required>
+                </div>
+
+                <div class="field">
+                    <label>Category</label>
+                    <input id="category" required>
+                </div>
+
+                <div class="field">
+                    <label>Availability</label>
+                    <select id="availability"
+                            style="padding:13px; border:1px solid #dce1df; border-radius:8px;">
+                        <option>Available</option>
+                        <option>Borrowed</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div class="forma">
+                <button type="reset" class="btn btn-secondary">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary">
+                    Save Changes →
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<script src="admin.js"></script>
+<script>
+let selectedBookIndex = -1;
+
+function searchBook() {
+    const query = document.getElementById("searchTitle").value.trim().toLowerCase();
+
+    if (!query) {
+        alert("Please enter a Book Title!");
+        return;
+    }
+
+    const books = getBooks();
+    selectedBookIndex = books.findIndex(b => b.title.toLowerCase().includes(query));
+
+    if (selectedBookIndex === -1) {
+        document.getElementById("updateForm").style.display = "none";
+        alert("Book not found!");
+        return;
+    }
+
+    const book = books[selectedBookIndex];
+    document.getElementById("updateForm").style.display = "block";
+    document.getElementById("title").value = book.title;
+    document.getElementById("author").value = book.author;
+    document.getElementById("category").value = book.category;
+    document.getElementById("availability").value = book.available ? "Available" : "Borrowed";
+    const cover = document.getElementById("updateCover");
+if (book.image) {
+    cover.src = book.image;
+    cover.style.display = "block";
+} else {
+    cover.style.display = "none";
+}
+}
+
+document.getElementById("updateForm").onsubmit = function(e) {
+  
+    e.preventDefault();
+    if (selectedBookIndex === -1) return;
+
+    const books = getBooks();
+    const cat = normalizeCategory(document.getElementById("category").value);
+
+    books[selectedBookIndex].title = document.getElementById("title").value.trim();
+    books[selectedBookIndex].author = document.getElementById("author").value.trim();
+    books[selectedBookIndex].category = cat.id;
+    books[selectedBookIndex].categoryName = cat.name;
+    books[selectedBookIndex].available = document.getElementById("availability").value === "Available";
+    
+
+    saveBooks(books);
+    alert("Book updated successfully!");
+
+    this.reset();
+    this.style.display = "none";
+    document.getElementById("searchTitle").value = "";
+    selectedBookIndex = -1;
+};
+
+document.getElementById("updateForm").onreset = function() {
+   
+    this.style.display = "none";
+    selectedBookIndex = -1;
+};
+</script>

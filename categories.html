@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookBorrow - Categories</title>
+
+    <link rel="stylesheet" href="style2.css">
+     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="books.js?v=3" defer></script>
+</head>
+
+<body>
+
+<nav class="navbar">
+    <a href="categories.html" class="brand">
+        
+        AURELIA LIBRARY
+    </a>
+
+
+    <div class="nav-links" id="navLinks">
+        <a href="home.html">Home</a>
+        <a href="categories.html" class="active">Categories</a>
+        <a href="my-loans.html">My Loans</a>
+        <a href="returns.html">Returns</a>
+         <a href="memberDashboard.html">Profile</a>
+        <a href="admin.html" id="admin-link">Admin</a>
+    </div>
+</nav>
+
+<main>
+
+    <section class="hero">
+        <div>
+            <p class="eyebrow">AURELIA LIBRARY</p>
+            <h1>Book <span>Categories</span></h1>
+            <p class="hero-desc">Find your favorite genre and discover your next book.</p>
+        </div>
+        <div class="hero-decoration">READ • BORROW • RETURN</div>
+    </section>
+
+    <section class="catalog-section">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">EXPLORE OUR COLLECTION</p>
+                <h2>Explore Categories</h2>
+            </div>
+            <p class="section-note">Choose a category to explore its books.</p>
+        </div>
+
+        <div class="search-box category-search">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="categorySearch" placeholder="Search categories...">
+            <button class="clear-search" id="clearCategorySearch" type="button">×</button>
+        </div>
+
+        <div class="category-grid" id="categoryGrid"></div>
+
+        <div class="empty-state" id="noCategories" hidden>
+            <div class="empty-icon">🔍</div>
+            <h3>No Categories Found</h3>
+            <p>Try searching for another category.</p>
+        </div>
+
+    </section>
+
+</main>
+
+<footer class="main-footer">
+  <div class="footer-container">
+
+    <div class="footer-col">
+      <h4>AURELIA LIBRARY</h4>
+      <p class="footer-about">
+        Your gateway to knowledge, timeless literature, and academic excellence. Explore, borrow, and learn with ease.
+      </p>
+      <div class="social-icons">
+        <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+        <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+        <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+        <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+      </div>
+    </div>
+
+    <div class="footer-col">
+      <h4>QUICK LINKS</h4>
+      <ul>
+        <li><a href="home.html">Home</a></li>
+        <li><a href="books.html">Catalog</a></li>
+        <li><a href="my-loans.html">My Loans</a></li>
+        <li><a href="returns.html">Returns</a></li>
+        <li><a href="profile.html">Profile</a></li>
+        <li><a href="admin.html">Admin</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h4>SERVICES</h4>
+      <ul>
+        <li><a href="#">Borrowing Rules</a></li>
+        <li><a href="#">Late Return Fines</a></li>
+        <li><a href="#">Digital Archive</a></li>
+        <li><a href="#">Ask a Librarian</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h4>VISIT & CONTACT</h4>
+      <ul class="contact-list">
+        <li><i class="fa-regular fa-clock"></i> Sun - Thu: 9:00 AM - 8:00 PM</li>
+        <li><i class="fa-regular fa-calendar-xmark"></i> Fri - Sat: Closed</li>
+        <li><i class="fa-regular fa-envelope"></i> info@aurelialibrary.com</li>
+        <li><i class="fa-solid fa-phone"></i> +20 100 234 5678</li>
+      </ul>
+    </div>
+
+  </div>
+  <hr class="footer-divider" />
+
+  <div class="footer-bottom">
+    <p>&copy; 2026 Aurelia Library. All rights reserved.</p>
+  </div>
+</footer>
+<script>
+    const role = localStorage.getItem("userRole");
+
+    if (role !== "librarian") {
+        document.querySelectorAll("#admin-box, #admin-link, .admin-link").forEach(el => {
+            el.style.display = "none";
+        });
+    }
+</script>
+</body>
+</html>

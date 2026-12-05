@@ -1,0 +1,122 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+h1, h2, h3, .title {
+    font-family: 'Cinzel', serif;
+    font-variant: small-caps;
+}
+body {
+    font-family: 'Cinzel', serif !important;
+    background: #4A151B;
+    color: #C89D5C;
+    padding: 8px;
+}
+
+.form-page {
+    max-width: 850px;
+    margin: auto;
+}
+
+.form-header {
+    margin-bottom: 25px;
+}
+
+h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+p {
+    color: #a58048;
+    font-size: 14px;
+}
+
+.form-card {
+    background:#21090c ;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow:rgba(202, 84, 51, 0.934);
+}
+
+.card-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 22px;
+    margin-bottom: 25px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.field input {
+    font-family: 'Cinzel', serif;
+    font-variant: small-caps;
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #dce1df;
+    border-radius: 8px;
+    background: #e1d0a4;
+    outline: none;
+    font-size: 16px;
+    color: #41200a;
+}
+#bookCategory {
+    font-family: 'Cinzel', serif;
+    font-variant: small-caps;
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #dce1df;
+    border-radius: 8px;
+    background: #e1d0a4;
+    outline: none;
+    font-size: 16px;
+    color: #41200a;
+}
+
+.field input:focus {
+    border-color: #43260c;
+    box-shadow: 5px 5px 10px rgba(77, 55, 32, 0.5);
+}
+
+.forma {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.btn {
+    padding: 13px 25px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.btn-primary {
+    background: #ae884e;
+    color: #362a18;
+    padding: 6px;
+    font-family: 'Cinzel', serif;
+    font-variant: small-caps;
+}
+
+.btn-primary:hover {
+    background: #39877d;
+}
+
+.btn-secondary {
+    background: #edf0ed;
+    color: #725933;
+    padding: 6px;
+    font-family: 'Cinzel', serif;
+    font-variant: small-caps;
+}
