@@ -123,71 +123,120 @@ window.addEventListener("pageshow", showMyLoans);
 
 
 // =====================================
-// Helper: قراءة وتحديث بيانات المستخدم في localStorage
+// Helper: قراءة وتحديث بيانات المستخدم بدقة من localStorage
 // =====================================
 
-function getActiveUserRecord() {
-    const activeName = localStorage.getItem("user") || document.getElementById("user-name").textContent.trim();
+function matchesCurrentMember(obj) {
+    if (!obj || typeof obj !== "object") return false;
+    const activeUser = (localStorage.getItem("user") || "").trim().toLowerCase();
+    const activeEmail = (localStorage.getItem("userEmail") || localStorage.getItem("email") || "").trim().toLowerCase();
 
-    try {
-        const currObj = JSON.parse(localStorage.getItem("currentUser"));
-        if (currObj && typeof currObj === "object") {
-            return { source: "currentUser", data: currObj };
-        }
-    } catch (e) {}
+    const candidates = [
+        obj.username,
+        obj.name,
+        obj.user,
+        obj.fullName,
+        obj.email
+    ]
+        .filter(Boolean)
+        .map(v => String(v).trim().toLowerCase());
 
-    try {
-        const users = JSON.parse(localStorage.getItem("users"));
-        if (Array.isArray(users)) {
-            const idx = users.findIndex(u =>
-                u && (u.username === activeName || u.name === activeName || u.user === activeName)
-            );
-            if (idx !== -1) {
-                return { source: "users", usersList: users, index: idx, data: users[idx] };
+    if (activeUser && candidates.includes(activeUser)) return true;
+    if (activeEmail && candidates.includes(activeEmail)) return true;
+    return false;
+}
+
+function extractPasswordFromObj(obj) {
+    if (!obj || typeof obj !== "object") return null;
+    if (obj.password !== undefined && obj.password !== null && String(obj.password) !== "") {
+        return String(obj.password);
+    }
+    if (obj.pass !== undefined && obj.pass !== null && String(obj.pass) !== "") {
+        return String(obj.pass);
+    }
+    return null;
+}
+
+function getCurrentStoredPassword() {
+    // 1. التحقق من currentUser أو loggedInUser
+    const singleKeys = ["currentUser", "loggedInUser"];
+    for (const key of singleKeys) {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(key));
+            if (parsed && typeof parsed === "object") {
+                const p = extractPasswordFromObj(parsed);
+                if (p !== null) return p;
             }
-        }
-    } catch (e) {}
-
-    return { source: "standalone", data: {} };
-}
-
-function getInitialPassword() {
-    const rec = getActiveUserRecord();
-    if (rec.data && rec.data.password) {
-        return String(rec.data.password);
-    }
-    return localStorage.getItem("memberPassword") || "123456";
-}
-
-function persistPassword(newPassword) {
-    localStorage.setItem("memberPassword", newPassword);
-
-    const rec = getActiveUserRecord();
-
-    if (rec.source === "currentUser") {
-        rec.data.password = newPassword;
-        localStorage.setItem("currentUser", JSON.stringify(rec.data));
-    } else if (rec.source === "users") {
-        rec.usersList[rec.index].password = newPassword;
-        localStorage.setItem("users", JSON.stringify(rec.usersList));
+        } catch (e) {}
     }
 
-    try {
-        const users = JSON.parse(localStorage.getItem("users"));
-        const activeName = localStorage.getItem("user");
-        if (Array.isArray(users) && activeName) {
-            const updated = users.map(u => {
-                if (u && (u.username === activeName || u.name === activeName || u.user === activeName)) {
-                    return { ...u, password: newPassword };
+    // 2. التحقق من مصفوفات المستخدمين في localStorage
+    const listKeys = ["users", "members", "accounts"];
+    for (const key of listKeys) {
+        try {
+            const list = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(list)) {
+                const found = list.find(matchesCurrentMember);
+                if (found) {
+                    const p = extractPasswordFromObj(found);
+                    if (p !== null) return p;
                 }
-                return u;
-            });
-            localStorage.setItem("users", JSON.stringify(updated));
-        }
-    } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    // 3. التحقق من مفتاح مستقل لو موجود
+    const standalone = localStorage.getItem("memberPassword") || localStorage.getItem("password");
+    if (standalone !== null && standalone !== "") {
+        return String(standalone);
+    }
+
+    return null;
 }
 
-let savedPassword = getInitialPassword();
+function saveNewPasswordEverywhere(newPassword) {
+    localStorage.setItem("memberPassword", newPassword);
+    localStorage.setItem("password", newPassword);
+
+    const singleKeys = ["currentUser", "loggedInUser"];
+    for (const key of singleKeys) {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(key));
+            if (parsed && typeof parsed === "object") {
+                if ("password" in parsed || !("pass" in parsed)) {
+                    parsed.password = newPassword;
+                }
+                if ("pass" in parsed) {
+                    parsed.pass = newPassword;
+                }
+                localStorage.setItem(key, JSON.stringify(parsed));
+            }
+        } catch (e) {}
+    }
+
+    const listKeys = ["users", "members", "accounts"];
+    for (const key of listKeys) {
+        try {
+            const list = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(list)) {
+                const updated = list.map(item => {
+                    if (matchesCurrentMember(item)) {
+                        const copy = { ...item };
+                        if ("password" in copy || !("pass" in copy)) {
+                            copy.password = newPassword;
+                        }
+                        if ("pass" in copy) {
+                            copy.pass = newPassword;
+                        }
+                        return copy;
+                    }
+                    return item;
+                });
+                localStorage.setItem(key, JSON.stringify(updated));
+            }
+        } catch (e) {}
+    }
+}
 
 
 // =====================================
@@ -201,7 +250,6 @@ const profileMsgEl = document.getElementById("profile-msg");
 (function loadSavedProfile() {
     const savedName = localStorage.getItem("user");
     const savedPhone = localStorage.getItem("userPhone");
-    const rec = getActiveUserRecord();
 
     if (savedName) {
         document.getElementById("user-name").textContent = savedName;
@@ -210,8 +258,6 @@ const profileMsgEl = document.getElementById("profile-msg");
 
     if (savedPhone && phoneInputEl) {
         phoneInputEl.value = savedPhone;
-    } else if (rec.data && rec.data.phone && phoneInputEl) {
-        phoneInputEl.value = rec.data.phone;
     }
 })();
 
@@ -239,17 +285,38 @@ document.getElementById("profile-form").onsubmit = function (e) {
     localStorage.setItem("user", newName);
     localStorage.setItem("userPhone", newPhone);
 
-    const rec = getActiveUserRecord();
-    if (rec.source === "currentUser") {
-        rec.data.name = newName;
-        rec.data.username = newName;
-        rec.data.phone = newPhone;
-        localStorage.setItem("currentUser", JSON.stringify(rec.data));
-    } else if (rec.source === "users") {
-        rec.usersList[rec.index].name = newName;
-        rec.usersList[rec.index].username = newName;
-        rec.usersList[rec.index].phone = newPhone;
-        localStorage.setItem("users", JSON.stringify(rec.usersList));
+    const singleKeys = ["currentUser", "loggedInUser"];
+    for (const key of singleKeys) {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(key));
+            if (parsed && typeof parsed === "object") {
+                if ("name" in parsed) parsed.name = newName;
+                if ("username" in parsed) parsed.username = newName;
+                if ("user" in parsed) parsed.user = newName;
+                parsed.phone = newPhone;
+                localStorage.setItem(key, JSON.stringify(parsed));
+            }
+        } catch (e) {}
+    }
+
+    const listKeys = ["users", "members", "accounts"];
+    for (const key of listKeys) {
+        try {
+            const list = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(list)) {
+                const updated = list.map(item => {
+                    if (matchesCurrentMember(item)) {
+                        const copy = { ...item, phone: newPhone };
+                        if ("name" in copy) copy.name = newName;
+                        if ("username" in copy) copy.username = newName;
+                        if ("user" in copy) copy.user = newName;
+                        return copy;
+                    }
+                    return item;
+                });
+                localStorage.setItem(key, JSON.stringify(updated));
+            }
+        } catch (e) {}
     }
 
     if (oldName && oldName !== newName) {
@@ -267,7 +334,7 @@ document.getElementById("profile-form").onsubmit = function (e) {
 
 
 // =====================================
-// Change Password (Min 6 characters + localStorage)
+// Change Password (Strict Current Password Check + Min 6 chars)
 // =====================================
 
 document.getElementById("password-form").onsubmit = function (e) {
@@ -278,7 +345,14 @@ document.getElementById("password-form").onsubmit = function (e) {
     const confP = document.getElementById("confirm-pass").value;
     const passMsg = document.getElementById("pass-msg");
 
-    if (oldP !== savedPassword) {
+    const actualCurrentPassword = getCurrentStoredPassword();
+
+    if (actualCurrentPassword === null) {
+        passMsg.textContent = "Error: No stored password found for this account. Please log in again.";
+        return;
+    }
+
+    if (oldP !== actualCurrentPassword) {
         passMsg.textContent = "Error: Current password is incorrect!";
         return;
     }
@@ -293,8 +367,7 @@ document.getElementById("password-form").onsubmit = function (e) {
         return;
     }
 
-    savedPassword = newP;
-    persistPassword(newP);
+    saveNewPasswordEverywhere(newP);
 
     passMsg.textContent = "Password Changed and Saved!";
     this.reset();
