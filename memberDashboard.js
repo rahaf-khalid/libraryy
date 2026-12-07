@@ -1,5 +1,5 @@
 // =====================================
-// My Loans & Fines (تلقائي من myLoans)
+// My Loans & Fines
 // =====================================
 
 const FINE_PER_DAY = 2;
@@ -102,15 +102,10 @@ function showMyLoans() {
     const activeEl = document.getElementById("active-count");
     const overdueEl = document.getElementById("overdue-count");
     const totalFineEl = document.getElementById("total-fine");
-    const finesSummaryEl = document.getElementById("fines-summary");
 
     if (activeEl) activeEl.textContent = activeCount;
     if (overdueEl) overdueEl.textContent = overdueCount;
     if (totalFineEl) totalFineEl.textContent = "$" + (unpaidTotal + paidTotal);
-    if (finesSummaryEl) {
-        finesSummaryEl.textContent =
-            "Unpaid fines: $" + unpaidTotal + "   |   Paid fines: $" + paidTotal;
-    }
 }
 
 showMyLoans();
@@ -127,7 +122,7 @@ window.addEventListener("pageshow", showMyLoans);
 
 
 // =====================================
-// Helper: البحث عن أي حساب مسجل في localStorage
+// Helper: إيجاد وتحديث الحساب في localStorage
 // =====================================
 
 function getAllEmailAccounts() {
@@ -178,14 +173,27 @@ function findStoredAccount() {
 
 
 // =====================================
-// Edit Profile + Phone Number
+// UML Activity Diagram Flow:
+// 1. Open Member Dashboard
+// 2. Edit Display Name? (YES -> Enter New Display Name | NO -> Skip)
+// 3. Change Password? (YES -> Enter Current, New And Confirm Password | NO -> Skip)
+// 4. Click Save -> Validate Changes -> Valid?
+//    - YES -> Update Name / Password -> Display Confirmation
+//    - NO  -> Display Error Message
 // =====================================
 
+const editNameToggleEl = document.getElementById("edit-name-toggle");
+const nameFieldsEl = document.getElementById("name-fields");
 const nameInputEl = document.getElementById("name-input");
 const phoneInputEl = document.getElementById("phone-input");
-const profileMsgEl = document.getElementById("profile-msg");
-const profileFormEl = document.getElementById("profile-form");
 
+const changePassToggleEl = document.getElementById("change-pass-toggle");
+const passwordFieldsEl = document.getElementById("password-fields");
+
+const accountFormEl = document.getElementById("account-form");
+const accountMsgEl = document.getElementById("account-msg");
+
+// تحميل البيانات المحفوظة عند فتح الداشبورد
 (function loadSavedProfile() {
     const acc = findStoredAccount();
     const savedName = localStorage.getItem("user") || (acc && acc.data.name) || "";
@@ -201,132 +209,163 @@ const profileFormEl = document.getElementById("profile-form");
     }
 })();
 
-if (profileFormEl) {
-    profileFormEl.addEventListener("submit", function (e) {
-        e.preventDefault();
-
-        const newName = nameInputEl ? nameInputEl.value.trim() : "";
-        const newPhone = phoneInputEl ? phoneInputEl.value.trim() : "";
-
-        if (!newName) {
-            if (profileMsgEl) profileMsgEl.textContent = "Please enter a valid display name.";
-            return;
-        }
-
-        if (newPhone !== "") {
-            const phoneRegex = /^[0-9+\-\s]{7,15}$/;
-            if (!phoneRegex.test(newPhone)) {
-                if (profileMsgEl) profileMsgEl.textContent = "Please enter a valid phone number (7 to 15 digits).";
-                return;
+// Decision 1: Edit Display Name? (YES / NO)
+if (editNameToggleEl && nameFieldsEl) {
+    editNameToggleEl.addEventListener("change", function () {
+        nameFieldsEl.style.display = this.checked ? "block" : "none";
+        if (this.checked && nameInputEl && !nameInputEl.value) {
+            const currentDisplayed = localStorage.getItem("user") || "";
+            if (currentDisplayed && currentDisplayed !== "GUEST") {
+                nameInputEl.value = currentDisplayed;
             }
-        }
-
-        const oldName = localStorage.getItem("user");
-        if (userNameEl) userNameEl.textContent = newName;
-        localStorage.setItem("user", newName);
-        localStorage.setItem("userPhone", newPhone);
-
-        const acc = findStoredAccount();
-        if (acc) {
-            acc.data.name = newName;
-            acc.data.phone = newPhone;
-            localStorage.setItem(acc.key, JSON.stringify(acc.data));
-            localStorage.setItem("activeUserEmail", acc.key);
-        }
-
-        if (oldName && oldName !== newName) {
-            try {
-                const loans = JSON.parse(localStorage.getItem("myLoans")) || [];
-                const updatedLoans = loans.map(l => (l && l.user === oldName ? { ...l, user: newName } : l));
-                localStorage.setItem("myLoans", JSON.stringify(updatedLoans));
-            } catch (e) {}
-        }
-
-        if (profileMsgEl) {
-            profileMsgEl.textContent = newPhone
-                ? "Profile Updated! Phone: " + newPhone
-                : "Profile Updated!";
         }
     });
 }
 
+// Decision 2: Change Password? (YES / NO)
+if (changePassToggleEl && passwordFieldsEl) {
+    changePassToggleEl.addEventListener("change", function () {
+        passwordFieldsEl.style.display = this.checked ? "block" : "none";
+        if (!this.checked) {
+            document.getElementById("old-pass").value = "";
+            document.getElementById("new-pass").value = "";
+            document.getElementById("confirm-pass").value = "";
+        }
+    });
+}
 
-// =====================================
-// Change Password (تحقق من الباسورد الحالي + 6 خانات + حفظ في localStorage)
-// =====================================
+// Validate Changes
+function validateChanges(wantsNameEdit, newName, newPhone, wantsPasswordChange) {
+    if (newPhone !== "") {
+        const phoneRegex = /^[0-9+\-\s]{7,15}$/;
+        if (!phoneRegex.test(newPhone)) {
+            return "Error: Please enter a valid phone number (7 to 15 digits).";
+        }
+    }
 
-const passwordFormEl = document.getElementById("password-form");
+    if (wantsNameEdit && !newName) {
+        return "Error: New display name cannot be empty.";
+    }
 
-if (passwordFormEl) {
-    passwordFormEl.addEventListener("submit", function (e) {
-        e.preventDefault();
-
+    if (wantsPasswordChange) {
         const oldP = document.getElementById("old-pass").value;
         const newP = document.getElementById("new-pass").value;
         const confP = document.getElementById("confirm-pass").value;
-        const passMsg = document.getElementById("pass-msg");
 
-        let acc = findStoredAccount();
+        const acc = findStoredAccount();
+        const storedPass = acc ? String(acc.data.password || "") : "";
 
-        // لو مفيش حساب متخزن أصلاً في localStorage، نعمل سجل افتراضي للمستخدم الحالي
-        if (!acc) {
-            const fallbackEmail = (localStorage.getItem("activeUserEmail") || "member@aurelia.local").trim().toLowerCase();
-            const fallbackName = (localStorage.getItem("user") && localStorage.getItem("user") !== "GUEST")
-                ? localStorage.getItem("user")
-                : "Member";
-
-            const newAccData = {
-                name: fallbackName,
-                email: fallbackEmail,
-                password: oldP
-            };
-            localStorage.setItem(fallbackEmail, JSON.stringify(newAccData));
-            localStorage.setItem("activeUserEmail", fallbackEmail);
-            acc = { key: fallbackEmail, data: newAccData };
-        }
-
-        const storedPass = String(acc.data.password || "");
-
-        // لو في باسوورد متسجل مسبقاً لازم يطابقه بالظبط
         if (storedPass !== "" && oldP !== storedPass) {
-            if (passMsg) {
-                passMsg.textContent = "Error: Current password is incorrect!";
-            }
-            return;
+            return "Error: Current password is incorrect!";
         }
 
-        // لو مفيش باسوورد متسجل مسبقاً، لازم الباسورد الحالي يكون 6 خانات أو أكتر
         if (storedPass === "" && oldP.length < 6) {
-            if (passMsg) {
-                passMsg.textContent = "Error: Current password must be at least 6 characters!";
-            }
-            return;
+            return "Error: Current password must be at least 6 characters!";
         }
 
         if (newP.length < 6) {
-            if (passMsg) {
-                passMsg.textContent = "Error: New password must be at least 6 characters long!";
-            }
-            return;
+            return "Error: New password must be at least 6 characters long!";
         }
 
         if (newP !== confP) {
-            if (passMsg) {
-                passMsg.textContent = "Error: New password and confirmation do not match!";
+            return "Error: New password and confirmation do not match!";
+        }
+    }
+
+    return null;
+}
+
+// Click Save
+if (accountFormEl) {
+    accountFormEl.addEventListener("submit", function (e) {
+        e.preventDefault();
+
+        const wantsNameEdit = editNameToggleEl ? editNameToggleEl.checked : false;
+        const newName = nameInputEl ? nameInputEl.value.trim() : "";
+        const newPhone = phoneInputEl ? phoneInputEl.value.trim() : "";
+        const wantsPasswordChange = changePassToggleEl ? changePassToggleEl.checked : false;
+
+        // Validate Changes -> Valid?
+        const errorMsg = validateChanges(wantsNameEdit, newName, newPhone, wantsPasswordChange);
+
+        // NO -> Display Error Message
+        if (errorMsg) {
+            if (accountMsgEl) {
+                accountMsgEl.textContent = errorMsg;
             }
             return;
         }
 
-        acc.data.password = newP;
-        if (!acc.data.email) {
-            acc.data.email = acc.key;
-        }
-        localStorage.setItem(acc.key, JSON.stringify(acc.data));
-        localStorage.setItem("activeUserEmail", acc.key);
+        // YES -> Update Name / Password (and Phone)
+        let acc = findStoredAccount();
+        const oldName = localStorage.getItem("user");
 
-        if (passMsg) {
-            passMsg.textContent = "Password Changed and Saved!";
+        if (!acc && (wantsNameEdit || wantsPasswordChange || newPhone !== "")) {
+            const fallbackEmail = (localStorage.getItem("activeUserEmail") || "member@aurelia.local").trim().toLowerCase();
+            const fallbackName = (wantsNameEdit && newName) ? newName : (oldName && oldName !== "GUEST" ? oldName : "Member");
+            acc = {
+                key: fallbackEmail,
+                data: { name: fallbackName, email: fallbackEmail, password: "" }
+            };
         }
-        this.reset();
+
+        if (wantsNameEdit && newName) {
+            if (userNameEl) userNameEl.textContent = newName;
+            localStorage.setItem("user", newName);
+
+            if (acc) {
+                acc.data.name = newName;
+            }
+
+            if (oldName && oldName !== newName) {
+                try {
+                    const loans = JSON.parse(localStorage.getItem("myLoans")) || [];
+                    const updatedLoans = loans.map(l => (l && l.user === oldName ? { ...l, user: newName } : l));
+                    localStorage.setItem("myLoans", JSON.stringify(updatedLoans));
+                } catch (e) {}
+            }
+        }
+
+        localStorage.setItem("userPhone", newPhone);
+        if (acc) {
+            acc.data.phone = newPhone;
+        }
+
+        if (wantsPasswordChange && acc) {
+            const newP = document.getElementById("new-pass").value;
+            acc.data.password = newP;
+            if (!acc.data.email) acc.data.email = acc.key;
+        }
+
+        if (acc) {
+            localStorage.setItem(acc.key, JSON.stringify(acc.data));
+            localStorage.setItem("activeUserEmail", acc.key);
+        }
+
+        // Display Confirmation
+        if (accountMsgEl) {
+            if (wantsNameEdit && wantsPasswordChange) {
+                accountMsgEl.textContent = "Confirmed: Display name and password updated successfully!";
+            } else if (wantsNameEdit) {
+                accountMsgEl.textContent = "Confirmed: Display name updated successfully!";
+            } else if (wantsPasswordChange) {
+                accountMsgEl.textContent = "Confirmed: Password updated successfully!";
+            } else {
+                accountMsgEl.textContent = "Confirmed: Profile saved successfully!";
+            }
+        }
+
+        // إعادة ضبط التبديلات بعد الحفظ
+        if (editNameToggleEl) {
+            editNameToggleEl.checked = false;
+            nameFieldsEl.style.display = "none";
+        }
+        if (changePassToggleEl) {
+            document.getElementById("old-pass").value = "";
+            document.getElementById("new-pass").value = "";
+            document.getElementById("confirm-pass").value = "";
+            changePassToggleEl.checked = false;
+            passwordFieldsEl.style.display = "none";
+        }
     });
 }
