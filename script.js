@@ -60,7 +60,9 @@ function Login(event) {
 
     if (savedData) {
         const user = JSON.parse(savedData);
-
+         if (user.password === password) {
+            alert("Logged in successfully");
+            clearData();
             if (user.password === password) {
     // حفظ نوع المستخدم (member أو librarian)
             const role = document.querySelector('input[name="role"]:checked').value;
@@ -70,6 +72,7 @@ function Login(event) {
             clearData();
             window.location.href = "home.html";
         }
+              window.location.href = "home.html";
         } else {
             alert("Incorrect password");
         }
