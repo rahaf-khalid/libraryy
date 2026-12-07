@@ -127,17 +127,17 @@ window.addEventListener("pageshow", showMyLoans);
 
 
 // =====================================
-// Helper: إيجاد وتحديث حساب المستخدم في localStorage
+// Helper: البحث عن أي حساب مسجل في localStorage
 // =====================================
 
 function getAllEmailAccounts() {
     const accounts = [];
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (!key || !key.includes("@")) continue;
+        if (!key) continue;
         try {
             const parsed = JSON.parse(localStorage.getItem(key));
-            if (parsed && typeof parsed === "object" && "email" in parsed && "password" in parsed) {
+            if (parsed && typeof parsed === "object" && ("password" in parsed || "email" in parsed)) {
                 accounts.push({ key: key, data: parsed });
             }
         } catch (e) {}
@@ -148,16 +148,19 @@ function getAllEmailAccounts() {
 function findStoredAccount() {
     const activeName = (localStorage.getItem("user") || (userNameEl ? userNameEl.textContent : "") || "").trim().toLowerCase();
     const activeEmail = (localStorage.getItem("activeUserEmail") || localStorage.getItem("userEmail") || "").trim().toLowerCase();
-
     const allAccounts = getAllEmailAccounts();
 
     if (activeEmail) {
-        const exact = allAccounts.find(acc => String(acc.data.email || acc.key).trim().toLowerCase() === activeEmail);
+        const exact = allAccounts.find(acc =>
+            String(acc.data.email || acc.key).trim().toLowerCase() === activeEmail
+        );
         if (exact) return exact;
     }
 
     if (activeName && activeName !== "guest" && activeName !== "member") {
-        const byName = allAccounts.find(acc => String(acc.data.name || "").trim().toLowerCase() === activeName);
+        const byName = allAccounts.find(acc =>
+            String(acc.data.name || "").trim().toLowerCase() === activeName
+        );
         if (byName) {
             localStorage.setItem("activeUserEmail", byName.key);
             return byName;
@@ -167,10 +170,6 @@ function findStoredAccount() {
     if (allAccounts.length > 0) {
         const lastAcc = allAccounts[allAccounts.length - 1];
         localStorage.setItem("activeUserEmail", lastAcc.key);
-        if (!localStorage.getItem("user") || localStorage.getItem("user") === "GUEST") {
-            localStorage.setItem("user", lastAcc.data.name || lastAcc.key);
-            if (userNameEl) userNameEl.textContent = lastAcc.data.name || lastAcc.key;
-        }
         return lastAcc;
     }
 
@@ -267,18 +266,28 @@ if (passwordFormEl) {
         const confP = document.getElementById("confirm-pass").value;
         const passMsg = document.getElementById("pass-msg");
 
-        const acc = findStoredAccount();
+        let acc = findStoredAccount();
 
+        // لو مفيش حساب متخزن أصلاً في localStorage، نعمل سجل افتراضي للمستخدم الحالي
         if (!acc) {
-            if (passMsg) {
-                passMsg.textContent = "Error: No registered account found in storage. Please Sign up first.";
-            }
-            return;
+            const fallbackEmail = (localStorage.getItem("activeUserEmail") || "member@aurelia.local").trim().toLowerCase();
+            const fallbackName = (localStorage.getItem("user") && localStorage.getItem("user") !== "GUEST")
+                ? localStorage.getItem("user")
+                : "Member";
+
+            const newAccData = {
+                name: fallbackName,
+                email: fallbackEmail,
+                password: oldP
+            };
+            localStorage.setItem(fallbackEmail, JSON.stringify(newAccData));
+            localStorage.setItem("activeUserEmail", fallbackEmail);
+            acc = { key: fallbackEmail, data: newAccData };
         }
 
         const storedPass = String(acc.data.password || "");
 
-        // لو الحساب له باسوورد محفوظ مسبقاً، لازم يطابقه بالظبط
+        // لو في باسوورد متسجل مسبقاً لازم يطابقه بالظبط
         if (storedPass !== "" && oldP !== storedPass) {
             if (passMsg) {
                 passMsg.textContent = "Error: Current password is incorrect!";
@@ -286,7 +295,7 @@ if (passwordFormEl) {
             return;
         }
 
-        // لو الحساب مالوش باسوورد متخزن أصلاً، يشترط ألا يقل المدخل في Current Password عن 6 خانات
+        // لو مفيش باسوورد متسجل مسبقاً، لازم الباسورد الحالي يكون 6 خانات أو أكتر
         if (storedPass === "" && oldP.length < 6) {
             if (passMsg) {
                 passMsg.textContent = "Error: Current password must be at least 6 characters!";
@@ -309,6 +318,9 @@ if (passwordFormEl) {
         }
 
         acc.data.password = newP;
+        if (!acc.data.email) {
+            acc.data.email = acc.key;
+        }
         localStorage.setItem(acc.key, JSON.stringify(acc.data));
         localStorage.setItem("activeUserEmail", acc.key);
 
