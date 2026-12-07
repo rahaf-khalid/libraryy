@@ -123,119 +123,55 @@ window.addEventListener("pageshow", showMyLoans);
 
 
 // =====================================
-// Helper: قراءة وتحديث بيانات المستخدم بدقة من localStorage
+// Helper: إيجاد حساب المستخدم المخزن بالإيميل في localStorage
 // =====================================
 
-function matchesCurrentMember(obj) {
-    if (!obj || typeof obj !== "object") return false;
-    const activeUser = (localStorage.getItem("user") || "").trim().toLowerCase();
-    const activeEmail = (localStorage.getItem("userEmail") || localStorage.getItem("email") || "").trim().toLowerCase();
+function findStoredAccount() {
+    const activeName = (localStorage.getItem("user") || document.getElementById("user-name").textContent || "").trim().toLowerCase();
+    const activeEmail = (localStorage.getItem("activeUserEmail") || localStorage.getItem("userEmail") || "").trim().toLowerCase();
 
-    const candidates = [
-        obj.username,
-        obj.name,
-        obj.user,
-        obj.fullName,
-        obj.email
-    ]
-        .filter(Boolean)
-        .map(v => String(v).trim().toLowerCase());
-
-    if (activeUser && candidates.includes(activeUser)) return true;
-    if (activeEmail && candidates.includes(activeEmail)) return true;
-    return false;
-}
-
-function extractPasswordFromObj(obj) {
-    if (!obj || typeof obj !== "object") return null;
-    if (obj.password !== undefined && obj.password !== null && String(obj.password) !== "") {
-        return String(obj.password);
-    }
-    if (obj.pass !== undefined && obj.pass !== null && String(obj.pass) !== "") {
-        return String(obj.pass);
-    }
-    return null;
-}
-
-function getCurrentStoredPassword() {
-    // 1. التحقق من currentUser أو loggedInUser
-    const singleKeys = ["currentUser", "loggedInUser"];
-    for (const key of singleKeys) {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(key));
-            if (parsed && typeof parsed === "object") {
-                const p = extractPasswordFromObj(parsed);
-                if (p !== null) return p;
-            }
-        } catch (e) {}
-    }
-
-    // 2. التحقق من مصفوفات المستخدمين في localStorage
-    const listKeys = ["users", "members", "accounts"];
-    for (const key of listKeys) {
-        try {
-            const list = JSON.parse(localStorage.getItem(key));
-            if (Array.isArray(list)) {
-                const found = list.find(matchesCurrentMember);
-                if (found) {
-                    const p = extractPasswordFromObj(found);
-                    if (p !== null) return p;
+    // 1. لو في إيميل محفوظ صراحةً
+    if (activeEmail) {
+        const raw = localStorage.getItem(activeEmail);
+        if (raw) {
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.email && "password" in parsed) {
+                    return { key: activeEmail, data: parsed };
                 }
+            } catch (e) {}
+        }
+    }
+
+    // 2. البحث في كل مفاتيح localStorage عن حساب يطابق الاسم أو يكون الحساب الوحيد المسجل
+    const allAccounts = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.includes("@")) continue;
+        try {
+            const parsed = JSON.parse(localStorage.getItem(k));
+            if (parsed && typeof parsed === "object" && "email" in parsed && "password" in parsed) {
+                allAccounts.push({ key: k, data: parsed });
             }
         } catch (e) {}
     }
 
-    // 3. التحقق من مفتاح مستقل لو موجود
-    const standalone = localStorage.getItem("memberPassword") || localStorage.getItem("password");
-    if (standalone !== null && standalone !== "") {
-        return String(standalone);
+    if (activeName) {
+        const byName = allAccounts.find(acc =>
+            String(acc.data.name || "").trim().toLowerCase() === activeName
+        );
+        if (byName) {
+            localStorage.setItem("activeUserEmail", byName.key);
+            return byName;
+        }
+    }
+
+    if (allAccounts.length === 1) {
+        localStorage.setItem("activeUserEmail", allAccounts[0].key);
+        return allAccounts[0];
     }
 
     return null;
-}
-
-function saveNewPasswordEverywhere(newPassword) {
-    localStorage.setItem("memberPassword", newPassword);
-    localStorage.setItem("password", newPassword);
-
-    const singleKeys = ["currentUser", "loggedInUser"];
-    for (const key of singleKeys) {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(key));
-            if (parsed && typeof parsed === "object") {
-                if ("password" in parsed || !("pass" in parsed)) {
-                    parsed.password = newPassword;
-                }
-                if ("pass" in parsed) {
-                    parsed.pass = newPassword;
-                }
-                localStorage.setItem(key, JSON.stringify(parsed));
-            }
-        } catch (e) {}
-    }
-
-    const listKeys = ["users", "members", "accounts"];
-    for (const key of listKeys) {
-        try {
-            const list = JSON.parse(localStorage.getItem(key));
-            if (Array.isArray(list)) {
-                const updated = list.map(item => {
-                    if (matchesCurrentMember(item)) {
-                        const copy = { ...item };
-                        if ("password" in copy || !("pass" in copy)) {
-                            copy.password = newPassword;
-                        }
-                        if ("pass" in copy) {
-                            copy.pass = newPassword;
-                        }
-                        return copy;
-                    }
-                    return item;
-                });
-                localStorage.setItem(key, JSON.stringify(updated));
-            }
-        } catch (e) {}
-    }
 }
 
 
@@ -248,8 +184,9 @@ const phoneInputEl = document.getElementById("phone-input");
 const profileMsgEl = document.getElementById("profile-msg");
 
 (function loadSavedProfile() {
-    const savedName = localStorage.getItem("user");
-    const savedPhone = localStorage.getItem("userPhone");
+    const acc = findStoredAccount();
+    const savedName = localStorage.getItem("user") || (acc && acc.data.name) || "";
+    const savedPhone = localStorage.getItem("userPhone") || (acc && acc.data.phone) || "";
 
     if (savedName) {
         document.getElementById("user-name").textContent = savedName;
@@ -285,38 +222,12 @@ document.getElementById("profile-form").onsubmit = function (e) {
     localStorage.setItem("user", newName);
     localStorage.setItem("userPhone", newPhone);
 
-    const singleKeys = ["currentUser", "loggedInUser"];
-    for (const key of singleKeys) {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(key));
-            if (parsed && typeof parsed === "object") {
-                if ("name" in parsed) parsed.name = newName;
-                if ("username" in parsed) parsed.username = newName;
-                if ("user" in parsed) parsed.user = newName;
-                parsed.phone = newPhone;
-                localStorage.setItem(key, JSON.stringify(parsed));
-            }
-        } catch (e) {}
-    }
-
-    const listKeys = ["users", "members", "accounts"];
-    for (const key of listKeys) {
-        try {
-            const list = JSON.parse(localStorage.getItem(key));
-            if (Array.isArray(list)) {
-                const updated = list.map(item => {
-                    if (matchesCurrentMember(item)) {
-                        const copy = { ...item, phone: newPhone };
-                        if ("name" in copy) copy.name = newName;
-                        if ("username" in copy) copy.username = newName;
-                        if ("user" in copy) copy.user = newName;
-                        return copy;
-                    }
-                    return item;
-                });
-                localStorage.setItem(key, JSON.stringify(updated));
-            }
-        } catch (e) {}
+    const acc = findStoredAccount();
+    if (acc) {
+        acc.data.name = newName;
+        acc.data.phone = newPhone;
+        localStorage.setItem(acc.key, JSON.stringify(acc.data));
+        localStorage.setItem("activeUserEmail", acc.key);
     }
 
     if (oldName && oldName !== newName) {
@@ -334,7 +245,7 @@ document.getElementById("profile-form").onsubmit = function (e) {
 
 
 // =====================================
-// Change Password (Strict Current Password Check + Min 6 chars)
+// Change Password (تحقق صارم من الباسورد الحالي + 6 خانات + حفظ بالإيميل)
 // =====================================
 
 document.getElementById("password-form").onsubmit = function (e) {
@@ -345,14 +256,14 @@ document.getElementById("password-form").onsubmit = function (e) {
     const confP = document.getElementById("confirm-pass").value;
     const passMsg = document.getElementById("pass-msg");
 
-    const actualCurrentPassword = getCurrentStoredPassword();
+    const acc = findStoredAccount();
 
-    if (actualCurrentPassword === null) {
-        passMsg.textContent = "Error: No stored password found for this account. Please log in again.";
+    if (!acc) {
+        passMsg.textContent = "Error: Account not found! Please sign up or log in first.";
         return;
     }
 
-    if (oldP !== actualCurrentPassword) {
+    if (oldP !== acc.data.password) {
         passMsg.textContent = "Error: Current password is incorrect!";
         return;
     }
@@ -367,7 +278,9 @@ document.getElementById("password-form").onsubmit = function (e) {
         return;
     }
 
-    saveNewPasswordEverywhere(newP);
+    acc.data.password = newP;
+    localStorage.setItem(acc.key, JSON.stringify(acc.data));
+    localStorage.setItem("activeUserEmail", acc.key);
 
     passMsg.textContent = "Password Changed and Saved!";
     this.reset();
