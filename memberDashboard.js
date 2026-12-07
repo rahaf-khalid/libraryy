@@ -4,7 +4,10 @@
 
 const FINE_PER_DAY = 2;
 const currentUser = localStorage.getItem("user") || "GUEST";
-document.getElementById("user-name").textContent = currentUser;
+const userNameEl = document.getElementById("user-name");
+if (userNameEl) {
+    userNameEl.textContent = currentUser;
+}
 
 function esc(s) {
     const d = document.createElement("div");
@@ -37,6 +40,7 @@ function getMyLoans() {
 function showMyLoans() {
     const loans = getMyLoans().slice().reverse();
     const tbody = document.getElementById("loans-body");
+    if (!tbody) return;
 
     let activeCount = 0;
     let overdueCount = 0;
@@ -123,52 +127,51 @@ window.addEventListener("pageshow", showMyLoans);
 
 
 // =====================================
-// Helper: إيجاد حساب المستخدم المخزن بالإيميل في localStorage
+// Helper: إيجاد وتحديث حساب المستخدم في localStorage
 // =====================================
 
-function findStoredAccount() {
-    const activeName = (localStorage.getItem("user") || document.getElementById("user-name").textContent || "").trim().toLowerCase();
-    const activeEmail = (localStorage.getItem("activeUserEmail") || localStorage.getItem("userEmail") || "").trim().toLowerCase();
-
-    // 1. لو في إيميل محفوظ صراحةً
-    if (activeEmail) {
-        const raw = localStorage.getItem(activeEmail);
-        if (raw) {
-            try {
-                const parsed = JSON.parse(raw);
-                if (parsed && parsed.email && "password" in parsed) {
-                    return { key: activeEmail, data: parsed };
-                }
-            } catch (e) {}
-        }
-    }
-
-    // 2. البحث في كل مفاتيح localStorage عن حساب يطابق الاسم أو يكون الحساب الوحيد المسجل
-    const allAccounts = [];
+function getAllEmailAccounts() {
+    const accounts = [];
     for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || !k.includes("@")) continue;
+        const key = localStorage.key(i);
+        if (!key || !key.includes("@")) continue;
         try {
-            const parsed = JSON.parse(localStorage.getItem(k));
+            const parsed = JSON.parse(localStorage.getItem(key));
             if (parsed && typeof parsed === "object" && "email" in parsed && "password" in parsed) {
-                allAccounts.push({ key: k, data: parsed });
+                accounts.push({ key: key, data: parsed });
             }
         } catch (e) {}
     }
+    return accounts;
+}
 
-    if (activeName) {
-        const byName = allAccounts.find(acc =>
-            String(acc.data.name || "").trim().toLowerCase() === activeName
-        );
+function findStoredAccount() {
+    const activeName = (localStorage.getItem("user") || (userNameEl ? userNameEl.textContent : "") || "").trim().toLowerCase();
+    const activeEmail = (localStorage.getItem("activeUserEmail") || localStorage.getItem("userEmail") || "").trim().toLowerCase();
+
+    const allAccounts = getAllEmailAccounts();
+
+    if (activeEmail) {
+        const exact = allAccounts.find(acc => String(acc.data.email || acc.key).trim().toLowerCase() === activeEmail);
+        if (exact) return exact;
+    }
+
+    if (activeName && activeName !== "guest" && activeName !== "member") {
+        const byName = allAccounts.find(acc => String(acc.data.name || "").trim().toLowerCase() === activeName);
         if (byName) {
             localStorage.setItem("activeUserEmail", byName.key);
             return byName;
         }
     }
 
-    if (allAccounts.length === 1) {
-        localStorage.setItem("activeUserEmail", allAccounts[0].key);
-        return allAccounts[0];
+    if (allAccounts.length > 0) {
+        const lastAcc = allAccounts[allAccounts.length - 1];
+        localStorage.setItem("activeUserEmail", lastAcc.key);
+        if (!localStorage.getItem("user") || localStorage.getItem("user") === "GUEST") {
+            localStorage.setItem("user", lastAcc.data.name || lastAcc.key);
+            if (userNameEl) userNameEl.textContent = lastAcc.data.name || lastAcc.key;
+        }
+        return lastAcc;
     }
 
     return null;
@@ -182,14 +185,15 @@ function findStoredAccount() {
 const nameInputEl = document.getElementById("name-input");
 const phoneInputEl = document.getElementById("phone-input");
 const profileMsgEl = document.getElementById("profile-msg");
+const profileFormEl = document.getElementById("profile-form");
 
 (function loadSavedProfile() {
     const acc = findStoredAccount();
     const savedName = localStorage.getItem("user") || (acc && acc.data.name) || "";
     const savedPhone = localStorage.getItem("userPhone") || (acc && acc.data.phone) || "";
 
-    if (savedName) {
-        document.getElementById("user-name").textContent = savedName;
+    if (savedName && savedName !== "GUEST") {
+        if (userNameEl) userNameEl.textContent = savedName;
         if (nameInputEl) nameInputEl.value = savedName;
     }
 
@@ -198,90 +202,119 @@ const profileMsgEl = document.getElementById("profile-msg");
     }
 })();
 
-document.getElementById("profile-form").onsubmit = function (e) {
-    e.preventDefault();
+if (profileFormEl) {
+    profileFormEl.addEventListener("submit", function (e) {
+        e.preventDefault();
 
-    const newName = nameInputEl.value.trim();
-    const newPhone = phoneInputEl ? phoneInputEl.value.trim() : "";
+        const newName = nameInputEl ? nameInputEl.value.trim() : "";
+        const newPhone = phoneInputEl ? phoneInputEl.value.trim() : "";
 
-    if (!newName) {
-        profileMsgEl.textContent = "Please enter a valid display name.";
-        return;
-    }
-
-    if (newPhone !== "") {
-        const phoneRegex = /^[0-9+\-\s]{7,15}$/;
-        if (!phoneRegex.test(newPhone)) {
-            profileMsgEl.textContent = "Please enter a valid phone number (7 to 15 digits).";
+        if (!newName) {
+            if (profileMsgEl) profileMsgEl.textContent = "Please enter a valid display name.";
             return;
         }
-    }
 
-    const oldName = localStorage.getItem("user");
-    document.getElementById("user-name").textContent = newName;
-    localStorage.setItem("user", newName);
-    localStorage.setItem("userPhone", newPhone);
+        if (newPhone !== "") {
+            const phoneRegex = /^[0-9+\-\s]{7,15}$/;
+            if (!phoneRegex.test(newPhone)) {
+                if (profileMsgEl) profileMsgEl.textContent = "Please enter a valid phone number (7 to 15 digits).";
+                return;
+            }
+        }
 
-    const acc = findStoredAccount();
-    if (acc) {
-        acc.data.name = newName;
-        acc.data.phone = newPhone;
+        const oldName = localStorage.getItem("user");
+        if (userNameEl) userNameEl.textContent = newName;
+        localStorage.setItem("user", newName);
+        localStorage.setItem("userPhone", newPhone);
+
+        const acc = findStoredAccount();
+        if (acc) {
+            acc.data.name = newName;
+            acc.data.phone = newPhone;
+            localStorage.setItem(acc.key, JSON.stringify(acc.data));
+            localStorage.setItem("activeUserEmail", acc.key);
+        }
+
+        if (oldName && oldName !== newName) {
+            try {
+                const loans = JSON.parse(localStorage.getItem("myLoans")) || [];
+                const updatedLoans = loans.map(l => (l && l.user === oldName ? { ...l, user: newName } : l));
+                localStorage.setItem("myLoans", JSON.stringify(updatedLoans));
+            } catch (e) {}
+        }
+
+        if (profileMsgEl) {
+            profileMsgEl.textContent = newPhone
+                ? "Profile Updated! Phone: " + newPhone
+                : "Profile Updated!";
+        }
+    });
+}
+
+
+// =====================================
+// Change Password (تحقق من الباسورد الحالي + 6 خانات + حفظ في localStorage)
+// =====================================
+
+const passwordFormEl = document.getElementById("password-form");
+
+if (passwordFormEl) {
+    passwordFormEl.addEventListener("submit", function (e) {
+        e.preventDefault();
+
+        const oldP = document.getElementById("old-pass").value;
+        const newP = document.getElementById("new-pass").value;
+        const confP = document.getElementById("confirm-pass").value;
+        const passMsg = document.getElementById("pass-msg");
+
+        const acc = findStoredAccount();
+
+        if (!acc) {
+            if (passMsg) {
+                passMsg.textContent = "Error: No registered account found in storage. Please Sign up first.";
+            }
+            return;
+        }
+
+        const storedPass = String(acc.data.password || "");
+
+        // لو الحساب له باسوورد محفوظ مسبقاً، لازم يطابقه بالظبط
+        if (storedPass !== "" && oldP !== storedPass) {
+            if (passMsg) {
+                passMsg.textContent = "Error: Current password is incorrect!";
+            }
+            return;
+        }
+
+        // لو الحساب مالوش باسوورد متخزن أصلاً، يشترط ألا يقل المدخل في Current Password عن 6 خانات
+        if (storedPass === "" && oldP.length < 6) {
+            if (passMsg) {
+                passMsg.textContent = "Error: Current password must be at least 6 characters!";
+            }
+            return;
+        }
+
+        if (newP.length < 6) {
+            if (passMsg) {
+                passMsg.textContent = "Error: New password must be at least 6 characters long!";
+            }
+            return;
+        }
+
+        if (newP !== confP) {
+            if (passMsg) {
+                passMsg.textContent = "Error: New password and confirmation do not match!";
+            }
+            return;
+        }
+
+        acc.data.password = newP;
         localStorage.setItem(acc.key, JSON.stringify(acc.data));
         localStorage.setItem("activeUserEmail", acc.key);
-    }
 
-    if (oldName && oldName !== newName) {
-        try {
-            const loans = JSON.parse(localStorage.getItem("myLoans")) || [];
-            const updatedLoans = loans.map(l => (l && l.user === oldName ? { ...l, user: newName } : l));
-            localStorage.setItem("myLoans", JSON.stringify(updatedLoans));
-        } catch (e) {}
-    }
-
-    profileMsgEl.textContent = newPhone
-        ? `Profile Updated! Phone: ${newPhone}`
-        : "Profile Updated!";
-};
-
-
-// =====================================
-// Change Password (تحقق صارم من الباسورد الحالي + 6 خانات + حفظ بالإيميل)
-// =====================================
-
-document.getElementById("password-form").onsubmit = function (e) {
-    e.preventDefault();
-
-    const oldP = document.getElementById("old-pass").value;
-    const newP = document.getElementById("new-pass").value;
-    const confP = document.getElementById("confirm-pass").value;
-    const passMsg = document.getElementById("pass-msg");
-
-    const acc = findStoredAccount();
-
-    if (!acc) {
-        passMsg.textContent = "Error: Account not found! Please sign up or log in first.";
-        return;
-    }
-
-    if (oldP !== acc.data.password) {
-        passMsg.textContent = "Error: Current password is incorrect!";
-        return;
-    }
-
-    if (newP.length < 6) {
-        passMsg.textContent = "Error: New password must be at least 6 characters long!";
-        return;
-    }
-
-    if (newP !== confP) {
-        passMsg.textContent = "Error: New password and confirmation do not match!";
-        return;
-    }
-
-    acc.data.password = newP;
-    localStorage.setItem(acc.key, JSON.stringify(acc.data));
-    localStorage.setItem("activeUserEmail", acc.key);
-
-    passMsg.textContent = "Password Changed and Saved!";
-    this.reset();
-};
+        if (passMsg) {
+            passMsg.textContent = "Password Changed and Saved!";
+        }
+        this.reset();
+    });
+}
