@@ -65,37 +65,44 @@
             </div>
         </section>
 
-        <section id="account-section" class="forms-grid">
-            <div class="box">
-                <h2>Edit Profile</h2>
-                <form id="profile-form">
-                    <label for="name-input">Display Name:</label>
-                    <input type="text" id="name-input" placeholder="Enter member name" required>
+        <section id="account-section" class="box">
+            <h2>Account Settings</h2>
+            <form id="account-form" novalidate>
+                <label for="phone-input">Phone Number (Optional):</label>
+                <input type="tel" id="phone-input" placeholder="e.g. 01012345678">
 
-                    <label for="phone-input">Phone Number:</label>
-                    <input type="tel" id="phone-input" placeholder="e.g. 01012345678" pattern="[0-9+\-\s]{7,15}">
+                <!-- Decision 1: Edit Display Name? -->
+                <div class="toggle-row">
+                    <input type="checkbox" id="edit-name-toggle">
+                    <label for="edit-name-toggle" class="inline-label">Edit Display Name?</label>
+                </div>
 
-                    <button type="submit">Save Profile</button>
-                </form>
-                <p id="profile-msg" class="msg"></p>
-            </div>
+                <div id="name-fields" class="conditional-fields" style="display: none;">
+                    <label for="name-input">New Display Name:</label>
+                    <input type="text" id="name-input" placeholder="Enter new display name">
+                </div>
 
-            <div class="box">
-                <h2>Change Password</h2>
-                <form id="password-form">
+                <!-- Decision 2: Change Password? -->
+                <div class="toggle-row">
+                    <input type="checkbox" id="change-pass-toggle">
+                    <label for="change-pass-toggle" class="inline-label">Change Password?</label>
+                </div>
+
+                <div id="password-fields" class="conditional-fields" style="display: none;">
                     <label for="old-pass">Current Password:</label>
-                    <input type="password" id="old-pass" required>
+                    <input type="password" id="old-pass" placeholder="Enter current password">
 
                     <label for="new-pass">New Password (min 6 characters):</label>
-                    <input type="password" id="new-pass" minlength="6" required>
+                    <input type="password" id="new-pass" placeholder="Enter new password">
 
                     <label for="confirm-pass">Confirm New Password:</label>
-                    <input type="password" id="confirm-pass" minlength="6" required>
+                    <input type="password" id="confirm-pass" placeholder="Confirm new password">
+                </div>
 
-                    <button type="submit">Update Password</button>
-                </form>
-                <p id="pass-msg" class="msg"></p>
-            </div>
+                <!-- Action: Click Save -->
+                <button type="submit" id="save-account-btn">Save</button>
+            </form>
+            <p id="account-msg" class="msg"></p>
         </section>
     </main>
 
